@@ -1,0 +1,10 @@
+workspace/
+logs/
+*.kev
+config.json
+*.key
+id_*
+known_hosts
+.private_words
+__pycache__/
+.venv/

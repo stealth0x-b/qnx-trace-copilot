@@ -1,0 +1,53 @@
+# QNX Trace Copilot
+
+An MCP server that lets an AI assistant **build, run and kernel-trace** programs on
+QNX 8.0, then explain in plain words where CPU time is going.
+
+Ask: *"Run my sensor app on QNX for 3 seconds and tell me where it wastes CPU."*
+The assistant writes or edits the C code, compiles it with `qcc`, starts it on a
+QNX 8.0 VM, records the microkernel with `tracelogger`, decodes it with
+`traceprinter`, and gets back a short report:
+
+```
+Findings:
+  - CPU hog: pid 401002 tid 1 (./rogue) used 100% of one CPU for the whole trace.
+  - Chatty IPC: pid 401001 tid 1 (./sensor) made 7,500 MSG_SENDV calls/s - consider batching data into fewer messages.
+```
+
+It then rewrites the code (see `examples/chatty_sensor.c` -> `examples/batched_sensor.c`)
+and traces again to prove the fix.
+
+## Tools exposed to the AI
+
+`qnx_target_info`, `qnx_write_source`, `qnx_read_source`, `qnx_build`, `qnx_start`,
+`qnx_stop`, `qnx_processes`, `qnx_trace`.
+
+## Run
+
+Python 3.10+ and nothing else (standard library only).
+
+    # try it without QNX (built-in simulator)
+    python -m qtc --workspace workspace --sim
+
+    # real QNX 8.0 VM reached on 127.0.0.1 (copy config.example.json to config.json)
+    python -m qtc --workspace workspace --config config.json
+
+Example MCP client entry:
+
+```json
+{ "mcpServers": { "qnx": { "command": "python", "args": ["-m", "qtc", "--workspace", "workspace", "--sim"] } } }
+```
+
+## Security
+
+Built to run on a personal PC: no network listener, no shell, loopback-only ssh,
+workspace sandbox, prompt-injection fencing and personal-data masking.
+See [SECURITY.md](SECURITY.md) and run the attack tests:
+
+    python -m unittest discover -s tests -v
+
+## Status
+
+Analyzer and security layer tested against the simulator. The traceprinter parser
+accepts both the classic (`t:0x...` cycles) and QNX 8.0 (`t:s.mmm.uuu us`) timestamp
+styles; the event field names will be confirmed against a real QNX 8.0 trace.
