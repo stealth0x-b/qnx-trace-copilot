@@ -150,7 +150,12 @@ class Server:
         return wrap_untrusted(path.read_text(encoding="utf-8", errors="replace")[:MAX_SOURCE_BYTES])
 
     def _trace(self, a: dict[str, Any]) -> str:
-        text = self.target.trace(a.get("seconds", 2))
+        text = self.target.trace(self.ws, a.get("seconds", 2))
+        if text.startswith(("QNX_HOST is not set", "Host traceprinter is missing",
+                            "tracelogger failed", "trace download failed",
+                            "trace download did not", "trace file exceeds",
+                            "traceprinter failed")):
+            return wrap_untrusted(text)
         report = analyze(text.splitlines())
         raw_n = int(a.get("raw_lines", 0) or 0)
         raw_n = max(0, min(raw_n, 200))

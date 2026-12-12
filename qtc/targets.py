@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import random
 import re
 import shlex
@@ -20,6 +21,7 @@ from typing import Protocol
 
 from .security import (
     MAX_SOURCE_BYTES,
+    MAX_TRACE_FILE_BYTES,
     SecurityError,
     Workspace,
     check_args,
@@ -38,7 +40,7 @@ class Target(Protocol):
     def start(self, ws: Workspace, name: str, args: list[str]) -> str: ...
     def stop(self, name: str) -> str: ...
     def processes(self) -> str: ...
-    def trace(self, seconds: float) -> str: ...
+    def trace(self, ws: Workspace, seconds: float) -> str: ...
 
 
 def _run(argv: list[str], timeout: int = PROCESS_TIMEOUT_S) -> tuple[int, str]:
@@ -111,7 +113,7 @@ class SimTarget:
         rows += [f"  {p.pid:6d}   1 {p.name}" for p in self.procs.values()]
         return "\n".join(rows)
 
-    def trace(self, seconds: float) -> str:
+    def trace(self, ws: Workspace, seconds: float) -> str:
         seconds = check_seconds(seconds)
         return simulate_trace(seconds, list(self.procs.values()), self.rng)
 
@@ -196,6 +198,7 @@ class SshTarget:
             port_flag, str(self.cfg.port),
             "-i", str(self.cfg.key_file),
             "-o", "BatchMode=yes",
+            "-o", "LogLevel=ERROR",
             "-o", "IdentitiesOnly=yes",
             "-o", "StrictHostKeyChecking=yes",
             "-o", f"UserKnownHostsFile={self.cfg.known_hosts}",
@@ -245,15 +248,32 @@ class SshTarget:
     def processes(self) -> str:
         return self._remote("pidin", "-f", "abn")[1]
 
-    def trace(self, seconds: float) -> str:
+    def trace(self, ws: Workspace, seconds: float) -> str:
         seconds = check_seconds(seconds)
         kev = f"{REMOTE_DIR}/trace.kev"
+        host = os.environ.get("QNX_HOST")
+        if not host:
+            return "QNX_HOST is not set; host traceprinter is unavailable"
+        printer = Path(host) / "usr/bin/traceprinter"
+        if not printer.is_file():
+            return "Host traceprinter is missing from QNX_HOST"
+        local = ws.path("traces/trace.kev")
+        local.parent.mkdir(exist_ok=True)
         self._remote("mkdir", "-p", REMOTE_DIR)
-        # tracelogger: stop after N seconds (-s), write to file (-f). Needs root + instrumented kernel.
-        rc, text = self._remote("tracelogger", "-s", f"{seconds:g}", "-f", kev, timeout=int(seconds) + 30)
+        rc, text = self._remote("tracelogger", "-n", "0", "-s", f"{seconds:g}", "-f", kev, timeout=int(seconds) + 30)
         if rc != 0:
             return f"tracelogger failed (exit {rc}):\n{text}"
-        rc, text = self._remote("traceprinter", "-f", kev, timeout=120)
+        local.unlink(missing_ok=True)
+        rc, text = _run([self.scp, *self._opts("-P"), f"{self.cfg.user}@{self.HOST}:{kev}", str(local)])
+        if rc != 0:
+            local.unlink(missing_ok=True)
+            return f"trace download failed (exit {rc}):\n{text}"
+        if not local.is_file():
+            return "trace download did not produce a file"
+        if local.stat().st_size > MAX_TRACE_FILE_BYTES:
+            local.unlink()
+            return "trace file exceeds the size limit"
+        rc, text = _run([str(printer), "-f", str(local)], timeout=60)
         if rc != 0:
             return f"traceprinter failed (exit {rc}):\n{text}"
         return text

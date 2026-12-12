@@ -50,4 +50,11 @@ See [SECURITY.md](SECURITY.md) and run the attack tests:
 
 Analyzer and security layer tested against the simulator. The traceprinter parser
 accepts both the classic (`t:0x...` cycles) and QNX 8.0 (`t:s.mmm.uuu us`) timestamp
-styles; the event field names will be confirmed against a real QNX 8.0 trace.
+styles; the analyzer accepts the host traceprinter output. The host needs `QNX_HOST` set to the QNX SDK and its `usr/bin/traceprinter` installed.
+
+## Verified on real QNX 8.0
+
+QNX SDP 8.0, QEMU x86_64 VM:
+
+- All target C programs compile with `qcc -Vgcc_ntox86_64 -Wall -Wextra` with no warnings.
+- `tracelogger` captured a real 2 s kernel trace (77 KB .kev), decoded on the host by `traceprinter` (after Task 1).

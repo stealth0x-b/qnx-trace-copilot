@@ -144,5 +144,5 @@ def wrap_untrusted(text: str) -> str:
 
 def safe_child_env() -> dict[str, str]:
     """Environment for child processes: only what the QNX toolchain needs."""
-    keep = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "QNX_HOST", "QNX_TARGET", "QNX_CONFIGURATION", "LANG")
+    keep = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "QNX_HOST", "QNX_TARGET", "QNX_CONFIGURATION", "LANG", "HOME")
     return {k: v for k, v in os.environ.items() if k.upper() in keep}
