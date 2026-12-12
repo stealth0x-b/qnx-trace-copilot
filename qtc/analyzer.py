@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Iterable
 
 _HDR_CPS = re.compile(r"TRACE_CYCLES_PER_SEC::\s*(\d+)")
+_CONT = re.compile(r"^\s+([a-z_]+):(\S.*)$")
 _LINE = re.compile(
     r"t:(?P<t>0x[0-9a-fA-F]+|\d+(?:\.\d+)*(?:us|ms|s)?)\s+"
     r"CPU:(?P<cpu>\d+)\s+(?P<cls>[A-Z_]+)\s*:(?P<ev>[A-Za-z_0-9/]+)(?P<rest>.*)$"
@@ -98,6 +99,7 @@ def analyze(lines: Iterable[str], cpu_hog_share: float = 0.5, msg_rate_hz: float
     first_t: float | None = None
     last_t = 0.0
     events = skipped = 0
+    pending: dict[str, str] | None = None
 
     def th(key: tuple[int, int]) -> ThreadStats:
         if key not in threads:
@@ -114,8 +116,20 @@ def analyze(lines: Iterable[str], cpu_hog_share: float = 0.5, msg_rate_hz: float
                 continue
         m = _LINE.search(line)
         if not m:
+            # QNX 8.0 traceprinter prints PROCESS name events over several indented lines
+            c = _CONT.match(line)
+            if c is not None and pending is not None:
+                pending[c.group(1)] = c.group(2).strip()
+                if "pid" in pending and "name" in pending:
+                    try:
+                        names[int(pending["pid"], 0)] = pending["name"][-40:]
+                    except ValueError:
+                        pass
+                    pending = None
+                continue
             skipped += 1
             continue
+        pending = None
         t = _to_seconds(m.group("t"), cps)
         if t is None:
             skipped += 1
@@ -127,7 +141,9 @@ def analyze(lines: Iterable[str], cpu_hog_share: float = 0.5, msg_rate_hz: float
         cls, ev = m.group("cls"), m.group("ev")
         f = dict(_FIELD.findall(m.group("rest")))
 
-        if cls == "PROCESS" and "NAME" in ev and "pid" in f:
+        if cls == "PROCESS" and ev == "PROCCREATE_NAME" and "pid" not in f:
+            pending = {}
+        elif cls == "PROCESS" and "NAME" in ev and "pid" in f:
             try:
                 names[int(f["pid"], 0)] = f.get("name", "?")[-40:]
             except ValueError:

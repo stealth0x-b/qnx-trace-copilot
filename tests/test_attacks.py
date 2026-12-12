@@ -250,3 +250,19 @@ class TestAnalysisWorks(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MultiLineNames(unittest.TestCase):
+    def test_qnx8_multiline_process_name(self):
+        from qtc.analyzer import analyze
+        text = (
+            "  TRACE_CYCLES_PER_SEC:: 1000000\n"
+            "t:0x1000 CPU:00 PROCESS         :PROCCREATE_NAME   \n"
+            "                      ppid:1\n"
+            "                       pid:77\n"
+            "                      name:system/bin/rogue\n"
+            "t:0x2000 CPU:00 THREAD          :THRUNNING          pid:77 tid:1 \n"
+            "t:0x900000 CPU:00 THREAD          :THRUNNING          pid:1 tid:1 \n"
+        )
+        out = analyze(text.splitlines())
+        self.assertIn("rogue", str(out))

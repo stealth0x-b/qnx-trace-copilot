@@ -58,3 +58,5 @@ QNX SDP 8.0, QEMU x86_64 VM:
 
 - All target C programs compile with `qcc -Vgcc_ntox86_64 -Wall -Wextra` with no warnings.
 - `tracelogger` captured a real 2 s kernel trace (77 KB .kev), decoded on the host by `traceprinter` (after Task 1).
+
+Measurement note: the QNX 8.0 VM ran in QEMU with CPU emulation (no KVM acceleration), so absolute timings differ from real hardware; verdicts and pass/fail results are what is verified.
