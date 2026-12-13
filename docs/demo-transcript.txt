@@ -1,0 +1,57 @@
+$ qnx_target_info
+  QNX qnxvm 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+
+$ qnx_write_source name=chatty_sensor
+  saved src/chatty_sensor.c (1329 characters)
+
+$ qnx_build name=chatty_sensor
+  exit code 0
+
+$ qnx_start name=chatty_sensor
+  started
+
+$ qnx_trace seconds=2
+  Trace length: 1.998 s, events parsed: 529122, lines ignored: 131903
+  Top threads by CPU time:
+    pid 794645 tid 2 (tmp/qtc/chatty_sensor): 1261.1 ms CPU (63.1% of one CPU), 32225 context switches, 63183 kernel calls
+    pid 794645 tid 1 (tmp/qtc/chatty_sensor): 971.1 ms CPU (48.6% of one CPU), 32196 context switches, 31592 kernel calls
+    pid 1 tid 2 (/proc/boot/procnto-smp-instr): 456.7 ms CPU (22.9% of one CPU), 3602 context switches, 0 kernel calls
+    pid 1 tid 1 (/proc/boot/procnto-smp-instr): 434.5 ms CPU (21.7% of one CPU), 3222 context switches, 0 kernel calls
+    pid 65544 tid 15 (proc/boot/devb-eide): 197.7 ms CPU (9.9% of one CPU), 333 context switches, 598 kernel calls
+    pid 65544 tid 16 (proc/boot/devb-eide): 111.9 ms CPU (5.6% of one CPU), 224 context switches, 421 kernel calls
+    pid 868374 tid 1 (system/bin/tracelogger): 78.2 ms CPU (3.9% of one CPU), 855 context switches, 932 kernel calls
+    pid 868374 tid 4 (system/bin/tracelogger): 74.3 ms CPU (3.7% of one CPU), 673 context switches, 633 kernel calls
+  Findings:
+    - CPU hog: pid 794645 tid 2 (tmp/qtc/chatty_sensor) used 63% of one CPU for the whole trace.
+    - Context-switch storm: pid 794645 tid 2 (tmp/qtc/chatty_sensor) was scheduled 16,126 times/s - check for busy waiting or tiny sleeps.
+    - Chatty IPC: pid 794645 tid 1 (tmp/qtc/chatty_sensor) made 15,809 MSG_SENDV calls/s - consider batching data into fewer messages.
+    - Context-switch storm: pid 794645 tid 1 (tmp/qtc/chatty_sensor) was scheduled 16,111 times/s - check for busy waiting or tiny sleeps.
+
+$ qnx_stop name=chatty_sensor
+  stopped
+
+$ qnx_write_source name=batched_sensor
+  saved src/batched_sensor.c (1462 characters)
+
+$ qnx_build name=batched_sensor
+  exit code 0
+
+$ qnx_start name=batched_sensor
+  started
+
+$ qnx_trace seconds=2
+  Trace length: 1.984 s, events parsed: 25269, lines ignored: 1137
+  Top threads by CPU time:
+    pid 1 tid 2 (/proc/boot/procnto-smp-instr): 1728.0 ms CPU (87.1% of one CPU), 1112 context switches, 0 kernel calls
+    pid 1 tid 1 (/proc/boot/procnto-smp-instr): 1720.3 ms CPU (86.7% of one CPU), 1132 context switches, 0 kernel calls
+    pid 1093653 tid 1 (tmp/qtc/batched_sensor): 140.6 ms CPU (7.1% of one CPU), 1288 context switches, 881 kernel calls
+    pid 1 tid 5 (/proc/boot/procnto-smp-instr): 113.6 ms CPU (5.7% of one CPU), 633 context switches, 0 kernel calls
+    pid 1 tid 6 (/proc/boot/procnto-smp-instr): 112.1 ms CPU (5.7% of one CPU), 597 context switches, 0 kernel calls
+    pid 163853 tid 20 (system/bin/io-sock): 25.0 ms CPU (1.3% of one CPU), 30 context switches, 68 kernel calls
+    pid 1 tid 4 (/proc/boot/procnto-smp-instr): 16.0 ms CPU (0.8% of one CPU), 606 context switches, 0 kernel calls
+    pid 1 tid 3 (/proc/boot/procnto-smp-instr): 15.4 ms CPU (0.8% of one CPU), 580 context switches, 0 kernel calls
+  Findings: none above thresholds.
+
+$ qnx_stop name=batched_sensor
+  stopped
+

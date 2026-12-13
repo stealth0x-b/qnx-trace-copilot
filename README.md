@@ -59,4 +59,17 @@ QNX SDP 8.0, QEMU x86_64 VM:
 - All target C programs compile with `qcc -Vgcc_ntox86_64 -Wall -Wextra` with no warnings.
 - `tracelogger` captured a real 2 s kernel trace (77 KB .kev), decoded on the host by `traceprinter` (after Task 1).
 
+### End-to-end demo on QNX 8.0 (13 Dec 2026)
+
+`docs/demo-transcript.txt` (SHA-256 in `docs/SHA256SUMS`): the MCP tools are called the way an
+AI client calls them. `chatty_sensor` is written, built with qcc, started and traced on the VM;
+then the batched version.
+
+| program | top thread CPU | findings |
+|---|---|---|
+| chatty_sensor (one MsgSend per sample) | 63% of one CPU | CPU hog, chatty IPC (15,809 MSG_SENDV calls/s), 2 context-switch storms |
+| batched_sensor | 7% of one CPU | none above thresholds |
+
+(`procnto` tid 1 and 2 in the thread table are the per-CPU idle threads.)
+
 Measurement note: the QNX 8.0 VM ran in QEMU with CPU emulation (no KVM acceleration), so absolute timings differ from real hardware; verdicts and pass/fail results are what is verified.
